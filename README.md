@@ -1,0 +1,169 @@
+# Streaming Content Retention Intelligence Platform
+
+## What This Project Is About
+
+This project is not about individual customers or subscription accounts.
+
+It is about streaming titles: shows and movies.
+
+The core business question is:
+
+> Which titles create sustained engagement, and what should a streaming executive greenlight next?
+
+Because we do not have private subscriber data from Netflix, HBO, Disney+, or Apple TV+, we use public signals as proxies for retention. In plain English: we look at whether attention around a title lasts over time or disappears quickly after launch.
+
+## Phase 1 Goal
+
+Phase 1 is the data infrastructure phase.
+
+Our goal is to create a PostgreSQL database that can store the public data we will later analyze with Python.
+
+The project scope calls for five main analytical tables:
+
+- `titles`
+- `viewership_timelines`
+- `engagement_signals`
+- `content_scores`
+- `retention_scores`
+
+We also add three support tables so the database is easier to trust later:
+
+- `platforms`
+- `title_week_index`
+- `pipeline_runs`
+
+## What Each Table Means
+
+`platforms`
+
+This is the clean list of streaming platforms.
+
+Instead of typing platform names directly into every title row, we store each platform once here. That helps prevent messy duplicates like `Netflix`, `netflix`, and `Netflix US`.
+
+`titles`
+
+This is the main list of shows and movies. One row equals one title, such as a series, film, or special.
+
+Example information:
+
+- title name
+- platform
+- genre
+- format
+- episode count
+- average runtime
+- premiere date
+
+`title_week_index`
+
+This is the time backbone of the project.
+
+Retention is measured across a title's lifecycle: week 1 after launch, week 2 after launch, week 3 after launch, and so on.
+
+This table keeps those weeks consistent so our viewership and engagement data line up correctly.
+
+`viewership_timelines`
+
+This stores weekly viewing behavior for each title.
+
+This matters because the project is about the shape of engagement over time. A title that gets huge attention in week 1 but collapses by week 3 is very different from a title that stays steady for 8 weeks.
+
+Example information:
+
+- title
+- week number
+- hours viewed
+- weekly rank
+
+`engagement_signals`
+
+This stores public attention signals outside the streaming platform.
+
+Since we do not have private subscriber behavior, we use signals like Google Trends and Reddit activity to estimate audience momentum.
+
+Example information:
+
+- Google Trends score
+- Google Trends velocity
+- Reddit comment count
+- Reddit comment velocity
+- Reddit unique authors
+- Reddit sentiment
+
+`content_scores`
+
+This stores reception and quality signals.
+
+These can come from IMDb, Rotten Tomatoes, Metacritic, or similar sources.
+
+Example information:
+
+- critic score
+- audience score
+- vote count
+- score gap
+
+`retention_scores`
+
+This table stores the result of our later analysis.
+
+It is where we save the computed retention score and curve type for each title.
+
+It also stores `model_version`, so later we can tell which scoring logic or model produced each result.
+
+Example curve types:
+
+- spike-and-drop
+- slow burn
+- appointment
+- long tail
+
+`pipeline_runs`
+
+This table tracks data loads and scoring runs.
+
+Later, when Python scripts update the database, each run can get an ID. That makes it easier to answer questions like: "Which script run loaded this data?" or "Which run produced this score?"
+
+## How To Run The Schema In DBeaver
+
+1. Open DBeaver.
+2. Connect to your PostgreSQL database.
+3. Create a new database if you have not already, for example `streaming_retention`.
+4. Open [sql/01_create_schema.sql](sql/01_create_schema.sql).
+5. Run the full script.
+6. Refresh the database navigator.
+7. Look for a schema named `streaming`.
+
+After the schema exists, you can run [sql/02_insert_sample_data.sql](sql/02_insert_sample_data.sql) to add a tiny practice dataset.
+
+The sample data is only for learning the relationships. It is not the real project dataset.
+
+Then run [sql/03_practice_queries.sql](sql/03_practice_queries.sql) one section at a time to see the relationships in action.
+
+## Project Folders
+
+`data/raw/`
+
+Original downloaded datasets go here.
+
+`data/processed/`
+
+Cleaned or transformed outputs go here.
+
+`scripts/ingest/`
+
+Scripts that bring external data into the project.
+
+`scripts/transform/`
+
+Scripts that clean and reshape data.
+
+`scripts/validation/`
+
+Scripts that check whether the database load worked.
+
+## Learning Check
+
+After running the SQL, open DBeaver's ER diagram for the `streaming` schema.
+
+You should see `titles` near the center. The weekly tables connect through `title_week_index`, because this project depends on comparing title behavior week by week after premiere.
