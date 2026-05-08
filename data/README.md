@@ -26,3 +26,16 @@ These files are outputs from Python scripts and can be recreated from `raw/`.
 If a file came directly from a public source, it belongs in `raw/`.
 
 If our code changed, filtered, cleaned, or joined it, it belongs in `processed/`.
+
+## First Real Data Sources
+
+Start with IMDb:
+
+- `title.basics.tsv.gz`
+- `title.ratings.tsv.gz`
+
+Official source:
+
+https://developer.imdb.com/non-commercial-datasets/
+
+Download the files into `data/raw/` without renaming them yet.

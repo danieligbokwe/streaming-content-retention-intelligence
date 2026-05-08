@@ -140,6 +140,21 @@ The sample data is only for learning the relationships. It is not the real proje
 
 Then run [sql/03_practice_queries.sql](sql/03_practice_queries.sql) one section at a time to see the relationships in action.
 
+For real data ingestion, run [sql/04_create_staging_tables.sql](sql/04_create_staging_tables.sql) before loading IMDb files.
+
+Then load the IMDb files with:
+
+```powershell
+$env:PGPASSWORD="your_postgres_password"
+python scripts/ingest/load_imdb_staging.py --database streaming_retention --user postgres --truncate
+```
+
+Change `--database` or `--user` if your local PostgreSQL setup uses different names.
+
+After IMDb staging is loaded, run [sql/05_transform_imdb_to_streaming.sql](sql/05_transform_imdb_to_streaming.sql).
+
+That script filters IMDb down to `movie`, `tvSeries`, and `tvMiniSeries`, then loads clean records into `streaming.titles` and IMDb ratings into `streaming.content_scores`.
+
 ## Project Folders
 
 `data/raw/`

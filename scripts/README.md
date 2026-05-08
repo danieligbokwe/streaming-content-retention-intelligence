@@ -13,6 +13,10 @@ Example:
 - pull Google Trends data
 - pull Reddit data
 
+Current script:
+
+- `ingest/load_imdb_staging.py` loads `data/raw/title.basics.tsv.gz` and `data/raw/title.ratings.tsv.gz` into PostgreSQL staging tables.
+
 ## `transform/`
 
 Scripts that clean, reshape, match, or enrich data.
