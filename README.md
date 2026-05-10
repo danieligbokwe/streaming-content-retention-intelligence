@@ -155,6 +155,101 @@ After IMDb staging is loaded, run [sql/05_transform_imdb_to_streaming.sql](sql/0
 
 That script filters IMDb down to `movie`, `tvSeries`, and `tvMiniSeries`, then loads clean records into `streaming.titles` and IMDb ratings into `streaming.content_scores`.
 
+## Netflix Viewership Data Plan
+
+Netflix gives us two useful but different public data sources.
+
+`What We Watched`
+
+This is the broad engagement report. It covers thousands of Netflix titles over a six-month reporting period. Use it to identify titles that were watched on Netflix, assign Netflix as an observed platform, and compare half-year demand.
+
+It should not be treated as weekly retention data because the report is already aggregated across six months.
+
+`Netflix Weekly Top 10`
+
+This is the weekly viewership source. Use it for `viewership_timelines` because each row belongs to a specific Monday-Sunday viewing week.
+
+To prepare the database for Netflix data, run:
+
+```sql
+sql/07_create_netflix_staging_tables.sql
+```
+
+Then load Netflix CSV or TSV files from PowerShell.
+
+For `What We Watched`:
+
+```powershell
+$env:PGPASSWORD="your_postgres_password"
+python scripts/ingest/load_netflix_staging.py engagement data/processed/netflix_what_we_watched.csv --report-period 2024-H2 --database streaming_retention --user postgres
+```
+
+For Weekly Top 10:
+
+```powershell
+$env:PGPASSWORD="your_postgres_password"
+python scripts/ingest/load_netflix_staging.py weekly data/processed/netflix_weekly_top10.csv --database streaming_retention --user postgres
+```
+
+Change the file paths and `--report-period` value to match the files you downloaded.
+
+If you downloaded Netflix `Global Lists` and saved an Excel-exported CSV as `data/processed/netflix_global_lists.csv`, prepare the import table in DBeaver:
+
+```sql
+sql/08_prepare_netflix_global_lists_import.sql
+```
+
+Then use DBeaver's import wizard to import the CSV into `staging.netflix_global_lists_import`.
+
+After the CSV is imported, transform the text holding table into Netflix weekly staging:
+
+```sql
+sql/09_transform_netflix_global_lists_import.sql
+```
+
+After loading Netflix raw rows into the staging tables, run:
+
+```sql
+sql/10_match_netflix_titles_to_imdb.sql
+```
+
+That script conservatively assigns Netflix to titles only when a Netflix source title has a unique exact normalized match to one IMDb title.
+
+After loading weekly Top 10 data and matching titles, run:
+
+```sql
+sql/11_load_netflix_weekly_viewership.sql
+```
+
+That script turns matched weekly Top 10 rows into `title_week_index` and `viewership_timelines` records. Because IMDb often provides only a release year, the lifecycle `week_number` is a first-pass estimate until we add better premiere dates from Netflix or another source.
+
+Then run:
+
+```sql
+sql/12_validate_netflix_pipeline.sql
+```
+
+That script checks Netflix staging rows, matched platform observations, and weekly viewership rows.
+
+Once validation passes, run:
+
+```sql
+sql/13_netflix_retention_diagnostics.sql
+```
+
+That script produces early executive-facing diagnostics: coverage, quality retention leaders, commercial retention leaders, long-tail titles, early curve types, and genre opportunity signals.
+
+To check the Phase 1 database after loading or transforming data, run [sql/06_validate_phase1_database.sql](sql/06_validate_phase1_database.sql) in DBeaver.
+
+You can also run the validation checks from PowerShell:
+
+```powershell
+$env:PGPASSWORD="your_postgres_password"
+python scripts/validation/validate_phase1_database.py --database streaming_retention --user postgres
+```
+
+The validation script reports table row counts and fails if it finds broken title names, duplicate IMDb IDs, missing week-index rows, missing content score sources, missing model versions, or invalid pipeline run dates.
+
 ## Project Folders
 
 `data/raw/`
