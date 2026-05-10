@@ -39,3 +39,10 @@ Official source:
 https://developer.imdb.com/non-commercial-datasets/
 
 Download the files into `data/raw/` without renaming them yet.
+
+Then add Netflix public viewership data:
+
+- Netflix `What We Watched` engagement reports for broad half-year title demand.
+- Netflix Weekly Top 10 data for true weekly viewership timelines.
+
+Keep the original downloaded files in `data/raw/`. If we convert Excel/PDF files into CSVs, put those converted CSVs in `data/processed/` because they are derived from the original files.

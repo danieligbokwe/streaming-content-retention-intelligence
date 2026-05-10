@@ -12,6 +12,7 @@ import gzip
 import shutil
 import subprocess
 import sys
+import uuid
 from pathlib import Path
 
 
@@ -86,6 +87,58 @@ def run_sql(psql: Path, args: argparse.Namespace, sql: str) -> None:
     subprocess.run(command, check=True)
 
 
+def sql_literal(value: str) -> str:
+    return "'" + value.replace("'", "''") + "'"
+
+
+def start_pipeline_run(psql: Path, args: argparse.Namespace) -> uuid.UUID:
+    pipeline_run_id = uuid.uuid4()
+    run_name = sql_literal(args.run_name)
+    notes = sql_literal("Loading IMDb raw TSV files into staging tables.")
+
+    run_sql(
+        psql,
+        args,
+        f"""
+        INSERT INTO streaming.pipeline_runs (
+            pipeline_run_id,
+            run_name,
+            run_status,
+            notes
+        )
+        VALUES (
+            '{pipeline_run_id}',
+            {run_name},
+            'started',
+            {notes}
+        );
+        """,
+    )
+    print(f"Started pipeline run: {pipeline_run_id}")
+    return pipeline_run_id
+
+
+def finish_pipeline_run(
+    psql: Path,
+    args: argparse.Namespace,
+    pipeline_run_id: uuid.UUID,
+    status: str,
+    notes: str,
+) -> None:
+    run_sql(
+        psql,
+        args,
+        f"""
+        UPDATE streaming.pipeline_runs
+        SET
+            run_status = '{status}',
+            completed_at = CURRENT_TIMESTAMP,
+            notes = {sql_literal(notes)}
+        WHERE pipeline_run_id = '{pipeline_run_id}';
+        """,
+    )
+
+
 def copy_gzip_tsv(psql: Path, args: argparse.Namespace, target: dict[str, object]) -> None:
     raw_path = RAW_DIR / str(target["file"])
     if not raw_path.exists():
@@ -149,11 +202,20 @@ def main() -> None:
         action="store_true",
         help="Delete existing IMDb staging rows before loading.",
     )
+    parser.add_argument(
+        "--run-name",
+        default="load_imdb_staging",
+        help="Pipeline run name recorded in streaming.pipeline_runs.",
+    )
     args = parser.parse_args()
+
+    psql: Path | None = None
+    pipeline_run_id: uuid.UUID | None = None
 
     try:
         psql = find_psql()
         print(f"Using psql: {psql}")
+        pipeline_run_id = start_pipeline_run(psql, args)
 
         if args.truncate:
             run_sql(
@@ -184,11 +246,41 @@ def main() -> None:
             FROM staging.imdb_title_ratings_raw;
             """,
         )
+
+        finish_pipeline_run(
+            psql,
+            args,
+            pipeline_run_id,
+            "completed",
+            "IMDb staging load completed successfully.",
+        )
     except subprocess.CalledProcessError as error:
+        if psql is not None and pipeline_run_id is not None:
+            try:
+                finish_pipeline_run(
+                    psql,
+                    args,
+                    pipeline_run_id,
+                    "failed",
+                    f"IMDb staging load failed with exit code {error.returncode}.",
+                )
+            except Exception:
+                pass
         print(f"Command failed with exit code {error.returncode}.", file=sys.stderr)
         print("Check your database name, username, password, and staging tables.", file=sys.stderr)
         raise SystemExit(error.returncode) from error
     except Exception as error:
+        if psql is not None and pipeline_run_id is not None:
+            try:
+                finish_pipeline_run(
+                    psql,
+                    args,
+                    pipeline_run_id,
+                    "failed",
+                    f"IMDb staging load failed: {error}",
+                )
+            except Exception:
+                pass
         print(f"Load failed: {error}", file=sys.stderr)
         raise SystemExit(1) from error
 
